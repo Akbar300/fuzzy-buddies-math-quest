@@ -698,6 +698,10 @@ a.xcard,a.acard{color:inherit;text-decoration:none}
 .gymmodal{max-width:560px}.gymmodal .fgrid td{width:22px;height:20px}
 @media (max-width:860px){.gymcols,.gymplay{grid-template-columns:1fr}.gprob{font-size:52px;padding:10px 18px}}
 @media (max-width:560px){.tchips{grid-template-columns:repeat(5,1fr)}.gkeys .key{min-height:54px;font-size:24px}.gprob{font-size:44px}.fgrid td{width:20px;height:20px;font-size:10px}.fgrid th{width:16px;font-size:11px}.fgrid{border-spacing:1px}.gym .bud .mascot{width:48px;height:50px}.gymmodal .fgrid td{width:16px;height:16px}}
+/* Dec 2 2026: Fact Gym run screen: big question on tablets, keypad without Go (0 spans two columns) */
+.gkeys .key.zero{grid-column:span 2}
+@media (min-width:600px) and (max-width:1100px){.gymrun .gymplay{grid-template-columns:1fr;gap:18px}.gymrun .gprob{font-size:clamp(84px,14vw,140px);padding:22px 40px;border-radius:30px}.gymrun .gfb{font-size:26px;min-height:44px}.gymrun .gkeys{max-width:640px;width:100%;justify-self:center}.gymrun .gkeys .key{min-height:84px;font-size:38px}.gymrun .gkeys .kp-display{font-size:44px;min-height:76px}}
+@media (min-width:1101px){.gymrun .gprob{font-size:96px}}
 /* ===== Printables ===== */
 #printRoot{display:none}
 .printwrap{padding:10px;display:flex;flex-direction:column;gap:8px;max-width:1000px;margin:0 auto;width:100%}
@@ -3929,7 +3933,7 @@ function runSol(uid,track,mode,items){const P=SOLP[uid],u=UNITS.find(x=>x.id===u
  draw()}
 Object.assign(ACTICON,{solprep:I('<rect x="14" y="10" width="36" height="46" rx="5" fill="#fff" stroke="#1E1B4B" stroke-width="3"/><path d="M20 22l4 4 7-8M20 36l4 4 7-8" stroke="#16A34A" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 24h10M35 38h10" stroke="#1E1B4B" stroke-width="3" stroke-linecap="round"/><text x="32" y="54" text-anchor="middle" font-size="9" font-weight="900" fill="#BE185D">SOL</text>','#FCE7F3')});
 
-window.__mq={showSolPrep,runSol,SOLP,get st(){return st},get run(){return run},get qrun(){return qrun},ACT,UNITS,QUIZ,LEARN,showActivity,showQuiz,showUnit,showHome,showProgress,showLearn,revealSecret,setBuddies:k=>{st.buddySet=k;save();applySetTheme()},reset:()=>{st=fresh();save();updateHud()}};
+window.__mq={pickFact,gymSt,runGym,showFacts,showSolPrep,runSol,SOLP,get st(){return st},get run(){return run},get qrun(){return qrun},ACT,UNITS,QUIZ,LEARN,showActivity,showQuiz,showUnit,showHome,showProgress,showLearn,revealSecret,setBuddies:k=>{st.buddySet=k;save();applySetTheme()},reset:()=>{st=fresh();save();updateHud()}};
 showHome();
 if(KS)try{KS.saveState(syncPick(st));KS.loadState().then(m=>{if(!m)return;const merged=Object.assign(fresh(),st,m);merged.diff=st.diff;merged.muted=st.muted;if(JSON.stringify(syncPick(merged))===JSON.stringify(syncPick(st)))return;st=merged;lastSync=JSON.stringify(syncPick(st));try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}applySetTheme();updateHud();if(!run)showHome()}).catch(()=>{})}catch(e){}
 
@@ -3942,12 +3946,17 @@ const FLV=['new','tricky','learning','got it'];
 function gymGrid(hl){const tb=h('table',{class:'fgrid',id:'factGrid'});const tr0=h('tr',{},h('th',{},'×'),[...Array(13)].map((_,b)=>h('th',{},b)));tb.append(tr0);
  for(let a=0;a<=12;a++){const tr=h('tr',{},h('th',{},a));for(let b=0;b<=12;b++){const L=factLevel(a,b);tr.append(h('td',{class:'fl'+L+(hl&&hl.has(fkey(a,b))?' hl':''),title:`${a} × ${b} = ${a*b}: ${FLV[L]}`},L===3?'★':L===1?'!':''))}tb.append(tr)}
  return h('div',{class:'fgridwrap'},tb,h('div',{class:'flegend'},[0,1,2,3].map(L=>h('span',{},h('i',{class:'fl'+L},L===3?'★':L===1?'!':''),FLV[L]))))}
-function pickFact(cfg,recent){const C=[];for(const a of cfg.tables)for(let b=0;b<=12;b++){const L=factLevel(a,b);let w=[4,7,2.5,.6][L];if(recent.includes(fkey(a,b)))w=0;C.push([a,b,w])}
+/* Dec 2 2026: the table picker is honored. The fact always uses a selected table, and for ÷ that table is the divisor
+   (72 ÷ 8 is an 8s fact). When 4+ tables are picked, the other number also comes from the picked set (unpicked
+   0, 1, 12 never show up); with 1-3 tables picked it runs 0-12 like a normal times table. */
+function pickFact(cfg,recent){const sel=(cfg.tables&&cfg.tables.length?cfg.tables:[2,3,4,5,6,7,8,9,10]).slice();
+ const partners=sel.length>=4?sel:[...Array(13).keys()];const C=[];
+ for(const a of sel)for(const b of partners){const L=factLevel(a,b);let w=[4,7,2.5,.6][L];if(recent.includes(fkey(a,b))||recent.includes(fkey(b,a)))w*=0.02;C.push([a,b,w])}
  const tot=C.reduce((s,c)=>s+c[2],0);let r=Math.random()*tot;let c=C[0];for(const x of C){r-=x[2];if(r<=0){c=x;break}}
- let[a,b]=c;if(Math.random()<.5&&cfg.op!=='div')[a,b]=[b,a];/* both orders */
+ const[t,o]=c;/* t = picked table, o = partner */
  const div=cfg.op==='div'||(cfg.op==='mix'&&Math.random()<.45);
- if(div){if(a===0&&b===0)b=pick([1,2,3]);const dv=b===0?a:b;const q=dv===a?b:a;/* p ÷ dv = q */return{a,b,label:`${a*b} ÷ ${dv}`,ans:q,cell:[a,b]}}
- return{a,b,label:`${a} × ${b}`,ans:a*b,cell:[a,b]}}
+ if(div){let dv=t,q=o;if(dv===0){if(o===0)return{a:t,b:o,label:`${t} × ${o}`,ans:0,cell:[t,o]};dv=o;q=t}/* p ÷ dv = q */return{a:t,b:o,label:`${t*o} ÷ ${dv}`,ans:q,cell:[t,o]}}
+ const sw=Math.random()<.5;return{a:t,b:o,label:sw?`${o} × ${t}`:`${t} × ${o}`,ans:t*o,cell:[t,o]}}
 function showFacts(){leave();document.documentElement.style.setProperty('--c','#7C3AED');const G=gymSt();
  const tchips=h('div',{class:'tchips'},[...Array(13)].map((_,n)=>h('button',{class:'tchip'+(G.tables.includes(n)?' on':''),'data-t':n,onclick:e=>{sfx.tap();const i=G.tables.indexOf(n);if(i>=0){if(G.tables.length>1)G.tables.splice(i,1)}else G.tables.push(n);G.tables.sort((x,y)=>x-y);e.currentTarget.classList.toggle('on',G.tables.includes(n));save()}},n)));
  const seg=(k,opts)=>h('div',{class:'seg'},opts.map(([v,l])=>h('button',{class:'segb'+(G[k]===v?' on':''),['data-'+k]:v,onclick:e=>{sfx.tap();G[k]=v;save();e.currentTarget.parentNode.querySelectorAll('.segb').forEach(b=>b.classList.toggle('on',b===e.currentTarget))}},l)));
@@ -3970,8 +3979,8 @@ function runGym(){const G=gymSt(),cfg={tables:G.tables,op:G.op};leave();const ti
  const next=()=>{if(!timed&&k>=N||timed&&Date.now()>=end)return finish();cur=pickFact(cfg,recent);recent.push(fkey(...cur.cell));if(recent.length>4)recent.shift();val='';disp.textContent='?';prob.innerHTML=`${cur.label} = <span class="q">?</span>`;t0=Date.now();upd()};
  const upd=()=>{cnt.textContent=timed?`${Math.max(0,Math.ceil((end-Date.now())/1000))}s · ${score} right`:`${k} of ${N} · ${score} right`;bar.firstChild.style.width=(timed?100*(1-(end-Date.now())/(T*1000)):100*k/N)+'%'};
  const mark=ok=>{const[a,b]=cur.cell;const K=fkey(a,b),K2=fkey(b,a);touched.add(K);touched.add(K2);[K,K2].forEach(x=>{const f=st.facts[x]||{r:0,w:0,s:0,t:9999};if(ok){f.r++;f.s++;f.t=Date.now()-t0;f.lw=0}else{f.w++;f.s=0;f.lw=1}st.facts[x]=f})};
- const press=c=>{if(!cur)return;sfx.tap();if(c==='del'){val=val.slice(0,-1)}else if(c==='ok'){if(val==='')return;const ok=+val===cur.ans;mark(ok);k++;if(ok){score++;st.correct++;st.points+=1;fb.className='gfb good';fb.textContent=`✓ ${cur.label} = ${cur.ans}`;sfx.good()}else{miss++;fb.className='gfb bad';fb.textContent=`${cur.label} = ${cur.ans}. I will ask it again soon!`;sfx.bad();recent.length=0}save();updateHud();next();return}else if(val.length<4)val+=c;disp.textContent=val||'?'};
- const keys=h('div',{class:'keypad gkeys'},disp,['1','2','3','4','5','6','7','8','9','del','0','ok'].map(c=>h('button',{class:'key'+(c==='ok'?' ok':c==='del'?' del':''),'data-k':c,onclick:()=>press(c)},c==='del'?'⌫':c==='ok'?'Go ✓':c)));
+ const press=c=>{if(!cur)return;sfx.tap();if(c==='del'){val=val.slice(0,-1)}else if(c==='ok'){if(val==='')return;const ok=+val===cur.ans;mark(ok);k++;if(ok){score++;st.correct++;st.points+=1;fb.className='gfb good';fb.textContent=`✓ ${cur.label} = ${cur.ans}`;sfx.good()}else{miss++;fb.className='gfb bad';fb.textContent=`${cur.label} = ${cur.ans}. I will ask it again soon!`;sfx.bad();recent.length=0}save();updateHud();next();return}else if(val.length<4)val+=c;disp.textContent=val||'?';/* no Go button: checks itself once she has typed as many digits as the answer has */if(c!=='del'&&val.length>=String(cur.ans).length){const v=val;setTimeout(()=>{if(cur&&val===v)press('ok')},180)}};
+ const keys=h('div',{class:'keypad gkeys'},disp,['1','2','3','4','5','6','7','8','9','del','0'].map(c=>h('button',{class:'key'+(c==='del'?' del':c==='0'?' zero':''),'data-k':c,onclick:()=>press(c)},c==='del'?'⌫':c)));
  run={id:'gym',dbg:{get ans(){return cur&&cur.ans}},keyHandler:e=>{if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del');else if(e.key==='Enter')press('ok')}};
  main.append(h('div',{class:'gym gymrun',style:'--c:#7C3AED'},h('div',{class:'gymtop'},h('button',{class:'back',id:'gymQuit',onclick:()=>{stopT();showFacts()}},'◀ Stop'),h('h1',{},timed?'60-second dash':'Fact Gym'),cnt),bar,
   h('div',{class:'gymplay'},h('div',{class:'gleft'},prob,fb,h('div',{class:'bud'},mascotEl('bob',g))),keys)));
